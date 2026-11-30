@@ -180,6 +180,18 @@ nav.tabs .inner{display:grid;grid-template-columns:repeat(6,1fr);width:100%;max-
 .tab svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tab[aria-selected="true"]{color:var(--red)}
 .install{display:none}
+.ib{position:fixed;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom,0px));z-index:30;display:flex;justify-content:center;padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px));padding-block:0 8px;pointer-events:none}
+.ib-card{pointer-events:auto;width:100%;max-width:540px;background:var(--paper);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 28px rgba(20,10,8,.22);padding:12px;display:grid;grid-template-columns:44px 1fr;gap:10px 12px;align-items:center}
+.ib-card img{width:44px;height:44px;border-radius:11px}
+.ib-card b{display:block;font-size:14.5px}
+.ib-card .t{font-size:13px;color:var(--muted);min-width:0}
+.ib-acts{grid-column:1 / -1;display:flex;justify-content:flex-end;gap:8px}
+body.has-banner .wrap{padding-bottom:calc(200px + env(safe-area-inset-bottom,0px))}
+.ico{width:18px;height:18px;vertical-align:-4px;stroke:var(--red);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+svg.ico circle{fill:var(--red);stroke:none}
+.steps{padding-left:22px;margin:4px 0;display:grid;gap:8px;font-size:14.5px}
+.link-box{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;overflow-x:auto}
+.link-box code{font-size:13px;white-space:nowrap;user-select:all}
 @media (max-width:380px){.big-day{font-size:112px}.kv{grid-template-columns:96px 1fr}}
 </style>
 
@@ -386,6 +398,25 @@ nav.tabs .inner{display:grid;grid-template-columns:repeat(6,1fr);width:100%;max-
   </form>
 </dialog>
 <div class="toast" id="toast" hidden role="status"></div>
+
+<div class="ib" id="installBanner" hidden>
+  <div class="ib-card" role="region" aria-label="Cài app">
+    <img src="icon-192.png" alt="" onerror="this.style.visibility='hidden'">
+    <div class="t"><b id="ibTitle">Cài Lịch Vạn Niên</b><span id="ibText"></span></div>
+    <div class="ib-acts">
+      <button class="btn" type="button" id="ibLater">Để sau</button>
+      <button class="btn primary" type="button" id="ibGo">Cài đặt</button>
+    </div>
+  </div>
+</div>
+
+<dialog id="installDlg" aria-labelledby="instTitle">
+  <div class="dlg-body">
+    <h2 id="instTitle">Cài app lên điện thoại</h2>
+    <div id="instBody"></div>
+    <div class="dlg-actions"><button class="btn" type="button" id="instClose">Đóng</button></div>
+  </div>
+</dialog>
 
 <nav class="tabs" aria-label="Chức năng">
   <div class="inner" role="tablist">
@@ -1085,13 +1116,103 @@ const VIEWS=["lich","hen","doi","tot","tuvi","que"];
 function showView(v){document.querySelectorAll(".view").forEach(s=>s.hidden=s.id!=="v-"+v);document.querySelectorAll(".tab").forEach(t=>t.setAttribute("aria-selected",t.dataset.v===v));try{history.replaceState(null,"","#"+v);}catch(e){}if(v==="hen")renderHen();window.scrollTo(0,0);}
 window.addEventListener("hashchange",()=>{const v=location.hash.replace("#","");if(VIEWS.includes(v))showView(v);});
 
-// Cài đặt PWA
+/* ================== CÀI APP LÊN ĐIỆN THOẠI ================== */
+const UA=navigator.userAgent||"";
+const ENV={
+  ios:/iPhone|iPad|iPod/.test(UA)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),
+  android:/Android/i.test(UA),
+  inApp:/FBAN|FBAV|FB_IAB|FBIOS|Instagram|Zalo|ZaloTheme|Line\/|Messenger|TikTok|musical_ly|MicroMessenger|Telegram/i.test(UA),
+  appName:/Zalo/i.test(UA)?"Zalo":/FBAN|FBAV|FB_IAB|FBIOS|Messenger/i.test(UA)?"Facebook":/TikTok|musical_ly/i.test(UA)?"TikTok":/Instagram/i.test(UA)?"Instagram":"ứng dụng này",
+  standalone:(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true,
+  installable:!!document.querySelector('link[rel="manifest"]')&&/^https?:$/.test(location.protocol)
+};
+ENV.iosSafari=ENV.ios&&!ENV.inApp&&/Safari/i.test(UA)&&!/CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(UA);
+ENV.mobile=ENV.ios||ENV.android;
 let deferred=null;
-window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;$("installBtn").style.display="inline-block";});
-$("installBtn").onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;$("installBtn").style.display="none";};
+const SHARE_SVG='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
+const MENU_SVG='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg>';
+const ADD_SVG='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/></svg>';
+function installMode(){
+  if(deferred)return "prompt";
+  if(ENV.inApp)return "inapp";
+  if(ENV.iosSafari)return "ios";
+  if(ENV.ios)return "ios-other";
+  if(ENV.android)return "android";
+  return "desktop";
+}
+function installSteps(mode){
+  const url=esc(location.origin+location.pathname);
+  if(mode==="inapp"){
+    const openBtn=ENV.android?`<button class="btn primary" type="button" id="openChrome">Mở bằng Chrome</button>`:"";
+    return `<p>Bạn đang mở link trong <b>${ENV.appName}</b>. Trình duyệt bên trong ${ENV.appName} không cài được app.</p>
+      <ol class="steps"><li>${ENV.ios?`Bấm nút ${MENU_SVG} hoặc biểu tượng la bàn ở góc màn hình, chọn <b>Mở bằng Safari</b>.`:`Bấm nút ${MENU_SVG} ở góc trên, chọn <b>Mở bằng trình duyệt</b> (Chrome).`}</li>
+      <li>Hoặc sao chép link rồi dán vào ${ENV.ios?"Safari":"Chrome"}.</li><li>Trong trình duyệt, mở lại app và làm theo hướng dẫn cài đặt.</li></ol>
+      <div class="link-box"><code id="instUrl">${url}</code></div>
+      <div class="row" style="justify-content:flex-start">${openBtn}<button class="btn" type="button" id="copyLink">Sao chép link</button></div>`;
+  }
+  if(mode==="ios")return `<ol class="steps"><li>Bấm nút <b>Chia sẻ</b> ${SHARE_SVG} ở thanh dưới cùng của Safari.</li><li>Kéo xuống, chọn <b>Thêm vào MH chính</b> ${ADD_SVG}.</li><li>Bấm <b>Thêm</b> ở góc trên bên phải. Biểu tượng Lịch Vạn Niên sẽ hiện trên màn hình chính.</li></ol>`;
+  if(mode==="ios-other")return `<ol class="steps"><li>Bấm nút <b>Chia sẻ</b> ${SHARE_SVG} trên thanh địa chỉ.</li><li>Chọn <b>Thêm vào MH chính</b> ${ADD_SVG} rồi bấm <b>Thêm</b>.</li></ol><p class="note">Nếu không thấy mục này, hãy mở link bằng <b>Safari</b> rồi làm lại.</p>
+      <div class="link-box"><code id="instUrl">${url}</code></div><div class="row" style="justify-content:flex-start"><button class="btn" type="button" id="copyLink">Sao chép link</button></div>`;
+  if(mode==="android")return `<ol class="steps"><li>Bấm nút ${MENU_SVG} ở góc trên bên phải trình duyệt.</li><li>Chọn <b>Cài đặt ứng dụng</b> hoặc <b>Thêm vào màn hình chính</b> ${ADD_SVG}.</li><li>Bấm <b>Cài đặt</b> để xác nhận.</li></ol><p class="note">Nên dùng Chrome để cài. Một số trình duyệt khác không hỗ trợ.</p>`;
+  return `<p>Mở link này trên điện thoại để cài:</p><div class="link-box"><code id="instUrl">${url}</code></div>
+    <ul class="steps"><li><b>Android:</b> mở bằng Chrome, bấm <b>Cài đặt</b> khi app hỏi, hoặc menu ${MENU_SVG} → Thêm vào màn hình chính.</li><li><b>iPhone:</b> mở bằng Safari, bấm Chia sẻ ${SHARE_SVG} → Thêm vào MH chính.</li></ul>
+    <div class="row" style="justify-content:flex-start"><button class="btn" type="button" id="copyLink">Sao chép link</button></div>`;
+}
+function bindInstallButtons(root){
+  const c=root.querySelector("#copyLink");
+  if(c)c.onclick=async()=>{const u=location.origin+location.pathname;try{await navigator.clipboard.writeText(u);toast("Đã sao chép link.");}catch(e){const r=document.createRange();r.selectNodeContents(root.querySelector("#instUrl"));const s=getSelection();s.removeAllRanges();s.addRange(r);toast("Hãy bấm giữ để sao chép link.");}};
+  const o=root.querySelector("#openChrome");
+  if(o)o.onclick=()=>{location.href=`intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end`;};
+}
+function openInstallDlg(){
+  const mode=installMode();
+  $("instTitle").textContent=mode==="inapp"?"Mở bằng trình duyệt để cài app":ENV.ios?"Cài lên iPhone":ENV.android?"Cài lên điện thoại Android":"Cài app lên điện thoại";
+  $("instBody").innerHTML=installSteps(mode);
+  bindInstallButtons($("instBody"));
+  const d=$("installDlg");if(d.showModal)d.showModal();else d.setAttribute("open","");
+}
+async function doInstall(){
+  if(deferred){
+    hideInstallBanner();
+    deferred.prompt();
+    const r=await deferred.userChoice.catch(()=>null);
+    deferred=null;
+    if(r&&r.outcome==="accepted")toast("Đang cài Lịch Vạn Niên…");else refreshInstallUI();
+    return;
+  }
+  openInstallDlg();
+}
+function hideInstallBanner(){$("installBanner").hidden=true;document.body.classList.remove("has-banner");}
+function refreshInstallUI(){
+  const btn=$("installBtn");
+  if(ENV.standalone||!ENV.installable){btn.style.display="none";hideInstallBanner();return;}
+  btn.style.display="inline-block";
+  const mode=installMode();
+  const snooze=store.get("instSnooze",0);
+  if(!ENV.mobile&&mode!=="prompt"){hideInstallBanner();return;}
+  if(Date.now()<snooze){hideInstallBanner();return;}
+  const txt={
+    prompt:["Cài Lịch Vạn Niên lên máy","Mở nhanh từ màn hình chính, dùng được cả khi không có mạng.","Cài đặt"],
+    ios:["Cài lên iPhone",`Bấm ${SHARE_SVG} rồi chọn “Thêm vào MH chính”.`,"Hướng dẫn"],
+    "ios-other":["Cài lên iPhone",`Bấm ${SHARE_SVG} rồi chọn “Thêm vào MH chính”.`,"Hướng dẫn"],
+    android:["Cài lên điện thoại",`Bấm ${MENU_SVG} rồi chọn “Thêm vào màn hình chính”.`,"Hướng dẫn"],
+    inapp:["Mở bằng trình duyệt để cài app",`Trong ${ENV.appName} không cài được. Hãy mở bằng ${ENV.ios?"Safari":"Chrome"}.`,"Cách mở"]
+  }[mode];
+  if(!txt){hideInstallBanner();return;}
+  $("ibTitle").textContent=txt[0];$("ibText").innerHTML=txt[1];$("ibGo").textContent=txt[2];
+  $("installBanner").hidden=false;document.body.classList.add("has-banner");
+}
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;refreshInstallUI();});
+window.addEventListener("appinstalled",()=>{deferred=null;ENV.standalone=true;refreshInstallUI();toast("Đã cài Lịch Vạn Niên. Mở app từ màn hình chính.");});
+$("installBtn").onclick=doInstall;
+$("ibGo").onclick=doInstall;
+$("ibLater").onclick=()=>{store.set("instSnooze",Date.now()+3*24*3600*1000);hideInstallBanner();};
+$("instClose").onclick=()=>{const d=$("installDlg");if(d.close)d.close();else d.removeAttribute("open");};
+// Chờ trình duyệt báo có thể cài (Android Chrome) trước khi hiện hướng dẫn thủ công
+setTimeout(refreshInstallUI,ENV.android&&!ENV.inApp?2500:800);
 if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)&&document.querySelector('link[rel="manifest"]')){navigator.serviceWorker.register("sw.js").catch(()=>{});}
 
-window.LVN={solar2lunar,lunar2solar,dayInfo,jdFromDate};
+window.LVN={solar2lunar,lunar2solar,dayInfo,jdFromDate,install:{ENV,openInstallDlg,refreshInstallUI}};
 init();
 })();
 </script>
