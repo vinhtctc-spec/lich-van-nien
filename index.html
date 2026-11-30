@@ -163,6 +163,11 @@ select,input[type=number],input[type=date],input[type=text]{font:inherit;color:v
 .ev-body b{display:block;overflow-wrap:anywhere}
 .ev-meta{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
 .ev-meta a{color:var(--red)}
+.ev-item[data-edit]{cursor:pointer}
+.ev-item[data-edit]:hover{background:var(--bg)}
+.ev-item[data-edit]:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.ev-acts{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.ev-edit{color:var(--red)}
 .ev-del{border:0;background:transparent;color:var(--muted);font-size:12.5px;font-weight:600;padding:2px 4px}
 .ev-del.armed{color:var(--red)}
 .empty{color:var(--muted);font-size:14px;padding:6px 0}
@@ -753,16 +758,20 @@ function eventsFor(I){
 }
 function gIndexEvent(e){
   const allDay=!!(e.start&&e.start.date);
-  const ev={id:e.id,src:"g",title:e.summary||"(Không có tiêu đề)",note:e.description||e.location||"",link:e.htmlLink,allDay,recurring:!!e.recurringEventId};
+  const ev={id:e.id,src:"g",title:e.summary||"(Không có tiêu đề)",note:e.description||"",location:e.location||"",link:e.htmlLink,allDay,recurring:!!e.recurringEventId};
+  const rem=e.reminders||{};
+  ev.remind=rem.useDefault!==false?-1:((rem.overrides||[]).map(o=>o.minutes).sort((a,b)=>a-b)[0]??-1);
   const keys=[];
   if(allDay){
+    ev.date=e.start.date;ev.endDate=e.end.date;
     const [y,m,d]=e.start.date.split("-").map(Number),[y2,m2,d2]=e.end.date.split("-").map(Number);
     const j1=jdFromDate(d,m,y),j2=jdFromDate(d2,m2,y2);
     for(let j=j1;j<Math.max(j2,j1+1)&&j<j1+62;j++){const [a,b,c]=jdToDate(j);keys.push(isoD(a,b,c));}
   }else{
     const sd=new Date(e.start.dateTime),ed=new Date(e.end.dateTime);
     ev.start=pad(sd.getHours())+":"+pad(sd.getMinutes());ev.end=pad(ed.getHours())+":"+pad(ed.getMinutes());
-    keys.push(isoD(sd.getDate(),sd.getMonth()+1,sd.getFullYear()));
+    ev.date=isoD(sd.getDate(),sd.getMonth()+1,sd.getFullYear());
+    keys.push(ev.date);
   }
   keys.forEach(k=>{const arr=G.index[k]||(G.index[k]=[]);if(!arr.some(x=>x.id===ev.id))arr.push(ev);});
 }
@@ -823,9 +832,16 @@ function evItem(e){
   meta.push(e.src==="g"?"Google Calendar":"Trên máy");
   if(e.repeat==="year"||e.recurring)meta.push("lặp lại");
   if(e.repeat==="lunar")meta.push(`hằng năm âm ${e.ld}/${e.lm}`);
+  if(e.location)meta.push(esc(e.location));
   if(e.note)meta.push(esc(e.note));
   const link=e.link?` · <a href="${esc(e.link)}" target="_blank" rel="noopener">Mở</a>`:"";
-  return `<div class="ev-item ${e.src}"><div class="ev-time">${time}</div><div class="ev-body"><b>${esc(e.title)}</b><div class="ev-meta">${meta.join(" · ")}${link}</div></div><button type="button" class="ev-del" data-del="${e.src}|${esc(e.id)}">Xóa</button></div>`;
+  const key=`${e.src}|${esc(e.id)}`;
+  return `<div class="ev-item ${e.src}" data-edit="${key}" tabindex="0" role="button" aria-label="Sửa lịch hẹn ${esc(e.title)}"><div class="ev-time">${time}</div><div class="ev-body"><b>${esc(e.title)}</b><div class="ev-meta">${meta.join(" · ")}${link}</div></div><div class="ev-acts"><button type="button" class="ev-del ev-edit" data-edit-btn="${key}">Sửa</button><button type="button" class="ev-del" data-del="${key}">Xóa</button></div></div>`;
+}
+function findEvent(src,id){
+  if(src==="l"){const o=localEvents.find(e=>e.id===id);return o?{...o,src:"l"}:null;}
+  for(const k in G.index){const o=G.index[k].find(e=>e.id===id);if(o)return o;}
+  return null;
 }
 function renderDayEvents(){
   const I=dayInfo(sel.d,sel.m,sel.y);
@@ -872,18 +888,35 @@ function updateDlgHints(){
   let note="";
   if(tg==="g")note=gReady()?`Sẽ lưu vào Google Calendar của ${esc(G.email||"tài khoản đã kết nối")}, đồng bộ sang điện thoại và nhắc qua app Google Calendar.`:(G.cid?"Khi bấm Lưu, app sẽ mở cửa sổ đăng nhập Google.":"Chưa cài Google Client ID (tab Lịch hẹn). Hãy chọn “Chỉ trên máy này” hoặc cài đặt trước.");
   else note="Chỉ lưu trong trình duyệt của máy này, không có thông báo nhắc.";
-  if(rp==="lunar"&&tg==="g")note+=" Google không hỗ trợ lặp theo âm lịch, app sẽ tạo sẵn sự kiện cho 10 năm tới theo đúng ngày âm.";
+  if(rp==="lunar"&&tg==="g"&&!editing)note+=" Google không hỗ trợ lặp theo âm lịch, app sẽ tạo sẵn sự kiện cho 10 năm tới theo đúng ngày âm.";
+  if(editing&&editing.src==="g")note=`Thay đổi sẽ cập nhật lên Google Calendar${G.email?" của "+esc(G.email):""}.`+(editing.recurring||/\(âm \d+\/\d+\)$/.test(editing.title)?" Đây là một lần trong chuỗi lặp: chỉ lần này được sửa.":"");
+  if(editing&&editing.src==="l")note="Thay đổi chỉ lưu trên máy này."+(editing.repeat&&editing.repeat!=="none"?" Áp dụng cho mọi lần lặp.":"");
   $("ev_targetNote").innerHTML=note;
 }
-function openEventDlg(dateIso){
+let editing=null;
+function openEventDlg(dateIso,ev){
   $("evForm").reset();
-  $("ev_date").value=dateIso;$("ev_start").value="08:00";$("ev_end").value="09:00";
-  $("ev_target").value=(G.cid?"g":"l");
+  editing=ev||null;
+  $("evDlgTitle").textContent=ev?"Sửa lịch hẹn":"Thêm lịch hẹn";
+  $("evSave").textContent=ev?"Lưu thay đổi":"Lưu lịch hẹn";
+  if(ev){
+    $("ev_title").value=ev.title||"";$("ev_date").value=ev.date;$("ev_allday").checked=!!ev.allDay;
+    $("ev_start").value=ev.start||"08:00";$("ev_end").value=ev.end||"09:00";
+    $("ev_note").value=ev.note||"";
+    $("ev_repeat").value=ev.src==="l"?(ev.repeat||"none"):"none";
+    $("ev_remind").value=String(ev.remind==null?-1:ev.remind);if(!$("ev_remind").value)$("ev_remind").value="-1";
+    $("ev_target").value=ev.src;
+  }else{
+    $("ev_date").value=dateIso;$("ev_start").value="08:00";$("ev_end").value="09:00";
+    $("ev_target").value=(G.cid?"g":"l");
+  }
+  $("ev_target").disabled=!!ev;
+  $("ev_repeat").disabled=!!(ev&&ev.src==="g");
   updateDlgHints();
   const dl=$("evDlg");if(dl.showModal)dl.showModal();else dl.setAttribute("open","");
   setTimeout(()=>$("ev_title").focus(),50);
 }
-function closeEventDlg(){const dl=$("evDlg");if(dl.close)dl.close();else dl.removeAttribute("open");}
+function closeEventDlg(){editing=null;const dl=$("evDlg");if(dl.close)dl.close();else dl.removeAttribute("open");}
 async function saveEvent(){
   const title=$("ev_title").value.trim(),date=$("ev_date").value;
   if(!title){toast("Hãy nhập nội dung lịch hẹn.");return;}
@@ -894,6 +927,7 @@ async function saveEvent(){
   const note=$("ev_note").value.trim(),remind=+$("ev_remind").value,repeat=$("ev_repeat").value,target=$("ev_target").value;
   const L=solar2lunar(d,m,y);
   if(repeat==="lunar"&&L[3]){toast("Ngày này thuộc tháng nhuận, không đặt lặp âm lịch được.");return;}
+  if(editing){await saveEdit({title,date,d,m,y,allDay,st,en,note,remind,repeat,L});return;}
   const btn=$("evSave");
   if(target==="g"){
     if(!await ensureG())return;
@@ -922,11 +956,42 @@ async function saveEvent(){
     }catch(e){toast(e.message==="auth"?"Phiên Google đã hết hạn, hãy bấm Lưu lần nữa để đăng nhập lại.":e.message);btn.disabled=false;btn.textContent="Lưu lịch hẹn";return;}
     btn.disabled=false;btn.textContent="Lưu lịch hẹn";
   }else{
-    localEvents.push({id:"l"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),title,date,allDay,start:allDay?"":st,end:allDay?"":en,note,repeat,ld:L[0],lm:L[1]});
+    localEvents.push({id:"l"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),title,date,allDay,start:allDay?"":st,end:allDay?"":en,note,remind,repeat,ld:L[0],lm:L[1]});
     saveLocal();toast("Đã lưu lịch hẹn trên máy này.");
   }
   closeEventDlg();
   if(!$("v-lich").hidden){setSelJd(jdFromDate(d,m,y));}
+  refreshEventsUI();
+}
+async function saveEdit(f){
+  const ed=editing,btn=$("evSave");
+  if(ed.src==="l"){
+    const o=localEvents.find(e=>e.id===ed.id);
+    if(!o){toast("Không tìm thấy lịch hẹn này nữa.");closeEventDlg();refreshEventsUI();return;}
+    Object.assign(o,{title:f.title,date:f.date,allDay:f.allDay,start:f.allDay?"":f.st,end:f.allDay?"":f.en,note:f.note,remind:f.remind,repeat:f.repeat,ld:f.L[0],lm:f.L[1]});
+    saveLocal();toast("Đã lưu thay đổi.");
+  }else{
+    if(!await ensureG())return;
+    const b={summary:f.title,description:f.note};
+    if(f.allDay){
+      let span=1;
+      if(ed.allDay&&ed.endDate){const [a,bm,c]=ed.date.split("-").map(Number),[a2,b2,c2]=ed.endDate.split("-").map(Number);span=Math.max(1,jdFromDate(c2,b2,a2)-jdFromDate(c,bm,a));}
+      const n=jdToDate(jdFromDate(f.d,f.m,f.y)+span);
+      b.start={date:f.date,dateTime:null,timeZone:null};b.end={date:isoD(n[0],n[1],n[2]),dateTime:null,timeZone:null};
+    }else{
+      b.start={dateTime:`${f.date}T${f.st}:00`,timeZone:TZNAME,date:null};b.end={dateTime:`${f.date}T${f.en}:00`,timeZone:TZNAME,date:null};
+    }
+    b.reminders=f.remind>=0?{useDefault:false,overrides:[{method:"popup",minutes:f.remind}]}:{useDefault:true,overrides:[]};
+    btn.disabled=true;btn.textContent="Đang lưu…";
+    try{
+      await gApi("calendars/primary/events/"+encodeURIComponent(ed.id),{method:"PATCH",body:JSON.stringify(b)});
+      G.fetched.clear();G.index={};
+      toast("Đã cập nhật trên Google Calendar.");
+    }catch(e){toast(e.message==="auth"?"Phiên Google đã hết hạn, hãy bấm Lưu lần nữa để đăng nhập lại.":e.message);btn.disabled=false;btn.textContent="Lưu thay đổi";return;}
+    btn.disabled=false;
+  }
+  closeEventDlg();
+  if(!$("v-lich").hidden)setSelJd(jdFromDate(f.d,f.m,f.y));
   refreshEventsUI();
 }
 async function deleteEvent(src,id){
@@ -939,6 +1004,11 @@ async function deleteEvent(src,id){
   }
   toast("Đã xóa lịch hẹn.");refreshEventsUI();
 }
+function openEditFor(key){
+  const i=key.indexOf("|"),ev=findEvent(key.slice(0,i),key.slice(i+1));
+  if(!ev){toast("Không tìm thấy lịch hẹn này, hãy đồng bộ lại.");return;}
+  openEventDlg(ev.date,ev);
+}
 function initEvents(){
   document.addEventListener("click",e=>{
     const a=e.target.closest("[data-add-ev]");
@@ -947,7 +1017,14 @@ function initEvents(){
     if(del){
       if(!del.classList.contains("armed")){document.querySelectorAll(".ev-del.armed").forEach(b=>{b.classList.remove("armed");b.textContent="Xóa";});del.classList.add("armed");del.textContent="Xóa thật?";return;}
       const i=del.dataset.del.indexOf("|");deleteEvent(del.dataset.del.slice(0,i),del.dataset.del.slice(i+1));
+      return;
     }
+    if(e.target.closest("a"))return;
+    const ed=e.target.closest("[data-edit-btn],[data-edit]");
+    if(ed)openEditFor(ed.dataset.editBtn||ed.dataset.edit);
+  });
+  document.addEventListener("keydown",e=>{
+    if((e.key==="Enter"||e.key===" ")&&e.target.matches&&e.target.matches(".ev-item[data-edit]")){e.preventDefault();openEditFor(e.target.dataset.edit);}
   });
   $("evForm").addEventListener("submit",e=>{e.preventDefault();saveEvent();});
   $("evCancel").onclick=closeEventDlg;
