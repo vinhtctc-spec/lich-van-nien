@@ -148,10 +148,45 @@ select,input[type=number],input[type=date],input[type=text]{font:inherit;color:v
 .coin.back{background:var(--muted)}
 @media (prefers-reduced-motion:no-preference){.coin{animation:flip .45s ease}@keyframes flip{from{transform:rotateY(180deg) scale(.7)}to{transform:none}}}
 
+/* Lịch hẹn */
+.cell .evm{position:absolute;bottom:3px;left:50%;transform:translateX(-50%);width:14px;height:3px;border-radius:2px;background:var(--red)}
+.cell.sel .evm{background:var(--on-red)}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.card-head h2{margin:0}
+.ev-list{display:grid;gap:8px}
+.ev-item{display:grid;grid-template-columns:76px 1fr auto;gap:10px;align-items:start;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.ev-item.g{border-left:4px solid #4285F4}
+.ev-item.l{border-left:4px solid var(--gold)}
+.ev-time{font-weight:700;font-size:13.5px;font-variant-numeric:tabular-nums;color:var(--red)}
+.ev-time small{display:block;font-weight:500;color:var(--muted);font-size:12px}
+.ev-body{min-width:0;font-size:14px}
+.ev-body b{display:block;overflow-wrap:anywhere}
+.ev-meta{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+.ev-meta a{color:var(--red)}
+.ev-del{border:0;background:transparent;color:var(--muted);font-size:12.5px;font-weight:600;padding:2px 4px}
+.ev-del.armed{color:var(--red)}
+.empty{color:var(--muted);font-size:14px;padding:6px 0}
+.day-sep{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-top:6px}
+.acct{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.acct .gdot{width:10px;height:10px;border-radius:50%;background:var(--muted);flex:0 0 auto}
+.acct .gdot.on{background:var(--green)}
+details summary{cursor:pointer;color:var(--muted);font-size:13px;margin-top:10px}
+details ol{padding-left:20px;font-size:13px;color:var(--muted);margin:8px 0}
+dialog{border:0;border-radius:18px;padding:0;background:var(--paper);color:var(--ink);width:min(520px,calc(100% - 24px));max-height:calc(100% - 24px)}
+dialog::backdrop{background:rgba(20,10,8,.5)}
+.dlg-body{padding:18px;display:grid;gap:10px}
+.dlg-body h2{font-family:var(--f-display);margin:0;font-size:20px}
+.fld{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+.fld input,.fld select,.fld textarea{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;width:100%}
+.fld textarea{min-height:64px;resize:vertical}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dlg-actions{display:flex;justify-content:flex-end;gap:8px;padding-top:4px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--paper);padding:9px 16px;border-radius:999px;font-size:14px;font-weight:600;z-index:50;max-width:calc(100% - 32px);text-align:center}
+
 /* Tab bar */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--paper);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);z-index:20}
-nav.tabs .inner{display:grid;grid-template-columns:repeat(5,1fr);width:100%;max-width:560px}
-.tab{border:0;background:transparent;padding:8px 2px 12px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;font-weight:600;color:var(--muted)}
+nav.tabs .inner{display:grid;grid-template-columns:repeat(6,1fr);width:100%;max-width:560px}
+.tab{border:0;background:transparent;padding:8px 1px 12px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;white-space:nowrap;font-weight:600;color:var(--muted)}
 .tab svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tab[aria-selected="true"]{color:var(--red)}
 .install{display:none}
@@ -198,6 +233,11 @@ nav.tabs .inner{display:grid;grid-template-columns:repeat(5,1fr);width:100%;max-
     </div>
 
     <div class="card">
+      <div class="card-head"><h2 id="dayEvTitle">Lịch hẹn</h2><button class="btn primary" type="button" data-add-ev="sel">+ Thêm</button></div>
+      <div class="ev-list" id="dayEvents"></div>
+    </div>
+
+    <div class="card">
       <div class="month-head">
         <button class="icon-btn" id="prevMonth" type="button" aria-label="Tháng trước">‹</button>
         <div class="sel">
@@ -214,6 +254,15 @@ nav.tabs .inner{display:grid;grid-template-columns:repeat(5,1fr);width:100%;max-
     <div class="card">
       <h2>Giờ trong ngày</h2>
       <table class="hour-table" id="hourTable"></table>
+    </div>
+  </section>
+
+  <!-- ========== TAB LỊCH HẸN ========== -->
+  <section class="view" id="v-hen" hidden>
+    <div class="card" id="acctCard"></div>
+    <div class="card">
+      <div class="card-head"><h2>Sắp tới · 60 ngày</h2><button class="btn primary" type="button" data-add-ev="today">+ Thêm</button></div>
+      <div class="ev-list" id="upEvents"></div>
     </div>
   </section>
 
@@ -321,9 +370,37 @@ nav.tabs .inner{display:grid;grid-template-columns:repeat(5,1fr);width:100%;max-
   </section>
 </div>
 
+<dialog id="evDlg" aria-labelledby="evDlgTitle">
+  <form class="dlg-body" id="evForm" method="dialog">
+    <h2 id="evDlgTitle">Thêm lịch hẹn</h2>
+    <label class="fld">Nội dung<input type="text" id="ev_title" maxlength="200" placeholder="Ví dụ: Họp giao ban, giỗ ông nội…" required></label>
+    <div class="two">
+      <label class="fld">Ngày (dương)<input type="date" id="ev_date" min="1900-01-01" max="2200-12-31" required></label>
+      <label class="fld" style="align-content:end"><span><input type="checkbox" id="ev_allday" style="width:auto;margin-right:6px">Cả ngày</span><span id="ev_lunarHint" style="font-size:12px"></span></label>
+    </div>
+    <div class="two" id="ev_times">
+      <label class="fld">Bắt đầu<input type="time" id="ev_start" value="08:00"></label>
+      <label class="fld">Kết thúc<input type="time" id="ev_end" value="09:00"></label>
+    </div>
+    <label class="fld">Ghi chú<textarea id="ev_note" maxlength="1000" placeholder="Địa điểm, người tham dự…"></textarea></label>
+    <div class="two">
+      <label class="fld">Lặp lại<select id="ev_repeat"><option value="none">Không lặp</option><option value="year">Hằng năm (dương lịch)</option><option value="lunar">Hằng năm (âm lịch)</option></select></label>
+      <label class="fld">Nhắc trước<select id="ev_remind"><option value="-1">Mặc định</option><option value="0">Đúng giờ</option><option value="10">10 phút</option><option value="30">30 phút</option><option value="60">1 giờ</option><option value="1440">1 ngày</option></select></label>
+    </div>
+    <label class="fld">Lưu vào<select id="ev_target"><option value="g">Google Calendar (Gmail)</option><option value="l">Chỉ trên máy này</option></select></label>
+    <div class="note" id="ev_targetNote" style="margin:0"></div>
+    <div class="dlg-actions">
+      <button class="btn" type="button" id="evCancel">Hủy</button>
+      <button class="btn primary" type="submit" id="evSave">Lưu lịch hẹn</button>
+    </div>
+  </form>
+</dialog>
+<div class="toast" id="toast" hidden role="status"></div>
+
 <nav class="tabs" aria-label="Chức năng">
   <div class="inner" role="tablist">
     <button class="tab" role="tab" data-v="lich" aria-selected="true" type="button"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Lịch</button>
+    <button class="tab" role="tab" data-v="hen" aria-selected="false" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M5 4 2.5 6.5M19 4l2.5 2.5"/></svg>Lịch hẹn</button>
     <button class="tab" role="tab" data-v="doi" aria-selected="false" type="button"><svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg>Đổi ngày</button>
     <button class="tab" role="tab" data-v="tot" aria-selected="false" type="button"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg>Ngày tốt</button>
     <button class="tab" role="tab" data-v="tuvi" aria-selected="false" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a4.5 4.5 0 0 1 0 9 4.5 4.5 0 0 0 0 9"/><circle cx="12" cy="7.5" r="1"/><circle cx="12" cy="16.5" r="1"/></svg>Tử vi</button>
@@ -448,6 +525,7 @@ function renderBloc(){
   for(let i=0;i<12;i++)if(I.hd[i]==="1")chips+=`<span class="chip">${CHI[i]} ${hourRange(i)}</span>`;
   $("hdChips").innerHTML=`<span class="label" style="width:100%">Giờ hoàng đạo</span>`+chips;
   renderDetail(I);
+  renderDayEvents();
 }
 function renderDetail(I){
   const than=THAN[I.thanI], tr=TRUC[I.truc], sao=SAO28[I.sao];
@@ -492,9 +570,11 @@ function renderGrid(){
     if(jd===tjd)cls.push("today");
     if(jd===sjd)cls.push("sel");
     const lt=I.ld===1?`<span class="l first">1/${I.lm}${I.leap?"N":""}</span>`:`<span class="l">${I.ld}</span>`;
-    h+=`<button type="button" class="${cls.join(" ")}" data-jd="${jd}" aria-label="${d}/${m}/${y}, âm ${I.ld}/${I.lm}">${THAN[I.thanI][1]?'<span class="dot"></span>':""}<span class="s">${d}</span>${lt}</button>`;
+    const hasEv=eventsFor(I).length>0;
+    h+=`<button type="button" class="${cls.join(" ")}" data-jd="${jd}" aria-label="${d}/${m}/${y}, âm ${I.ld}/${I.lm}${hasEv?", có lịch hẹn":""}">${THAN[I.thanI][1]?'<span class="dot"></span>':""}<span class="s">${d}</span>${lt}${hasEv?'<span class="evm"></span>':""}</button>`;
   }
   $("grid").innerHTML=h;
+  gFetchRange(view.y+"-"+view.m,first-lead,first-lead+total-1);
 }
 function setSelJd(jd){
   jd=Math.max(MIN_JD,Math.min(MAX_JD,jd));
@@ -646,6 +726,234 @@ function renderQue(){
   $("qOut").innerHTML=h;
 }
 
+/* ================== LỊCH HẸN + GOOGLE CALENDAR ================== */
+// Client ID OAuth (loại "Web application") của Google Cloud; có thể nhập trong app.
+const DEFAULT_GCID="";
+const TZNAME=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||"Asia/Ho_Chi_Minh";}catch(e){return "Asia/Ho_Chi_Minh";}})();
+const pad=n=>String(n).padStart(2,"0");
+const isoD=(d,m,y)=>`${y}-${pad(m)}-${pad(d)}`;
+let localEvents=store.get("events",[]);
+function saveLocal(){store.set("events",localEvents);}
+const G={cid:store.get("gcid",DEFAULT_GCID),token:null,exp:0,email:store.get("gemail",""),fetched:new Set(),loading:new Set(),index:{}};
+(()=>{const t=store.get("gtok",null);if(t&&t.e>Date.now()){G.token=t.t;G.exp=t.e;}})();
+const gReady=()=>!!G.token&&G.exp>Date.now();
+let toastTimer=null;
+function toast(msg){const t=$("toast");t.textContent=msg;t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,3500);}
+
+function localMatches(ev,I){
+  const [ey,em,ed]=ev.date.split("-").map(Number);
+  if(ev.repeat==="year")return I.m===em&&I.d===ed&&I.y>=ey;
+  if(ev.repeat==="lunar")return !I.leap&&I.ld===ev.ld&&I.lm===ev.lm&&I.y>=ey;
+  return I.d===ed&&I.m===em&&I.y===ey;
+}
+function eventsFor(I){
+  const list=localEvents.filter(e=>localMatches(e,I)).map(e=>({...e,src:"l"}));
+  (G.index[isoD(I.d,I.m,I.y)]||[]).forEach(e=>list.push(e));
+  return list.sort((a,b)=>(a.allDay?"0":"1"+(a.start||"")).localeCompare(b.allDay?"0":"1"+(b.start||"")));
+}
+function gIndexEvent(e){
+  const allDay=!!(e.start&&e.start.date);
+  const ev={id:e.id,src:"g",title:e.summary||"(Không có tiêu đề)",note:e.description||e.location||"",link:e.htmlLink,allDay,recurring:!!e.recurringEventId};
+  const keys=[];
+  if(allDay){
+    const [y,m,d]=e.start.date.split("-").map(Number),[y2,m2,d2]=e.end.date.split("-").map(Number);
+    const j1=jdFromDate(d,m,y),j2=jdFromDate(d2,m2,y2);
+    for(let j=j1;j<Math.max(j2,j1+1)&&j<j1+62;j++){const [a,b,c]=jdToDate(j);keys.push(isoD(a,b,c));}
+  }else{
+    const sd=new Date(e.start.dateTime),ed=new Date(e.end.dateTime);
+    ev.start=pad(sd.getHours())+":"+pad(sd.getMinutes());ev.end=pad(ed.getHours())+":"+pad(ed.getMinutes());
+    keys.push(isoD(sd.getDate(),sd.getMonth()+1,sd.getFullYear()));
+  }
+  keys.forEach(k=>{const arr=G.index[k]||(G.index[k]=[]);if(!arr.some(x=>x.id===ev.id))arr.push(ev);});
+}
+async function gApi(path,opt){
+  opt=opt||{};
+  if(!gReady())throw new Error("auth");
+  const r=await fetch("https://www.googleapis.com/calendar/v3/"+path,{method:opt.method||"GET",body:opt.body,headers:{Authorization:"Bearer "+G.token,"Content-Type":"application/json"}});
+  if(r.status===401){G.token=null;store.set("gtok",null);renderAcct();throw new Error("auth");}
+  if(!r.ok){let m="Google báo lỗi "+r.status;try{const j=await r.json();if(j.error&&j.error.message)m+=": "+j.error.message;}catch(e){}throw new Error(m);}
+  return r.status===204?null:r.json();
+}
+async function gFetchRange(key,fromJd,toJd){
+  if(!gReady()||G.fetched.has(key)||G.loading.has(key))return;
+  G.loading.add(key);
+  try{
+    const [d1,m1,y1]=jdToDate(fromJd),[d2,m2,y2]=jdToDate(toJd);
+    const tmin=new Date(y1,m1-1,d1).toISOString(),tmax=new Date(y2,m2-1,d2,23,59,59).toISOString();
+    let pt="",n=0;
+    do{
+      const j=await gApi(`calendars/primary/events?singleEvents=true&orderBy=startTime&maxResults=250&timeMin=${encodeURIComponent(tmin)}&timeMax=${encodeURIComponent(tmax)}${pt?"&pageToken="+encodeURIComponent(pt):""}`);
+      (j.items||[]).filter(e=>e.status!=="cancelled").forEach(gIndexEvent);
+      pt=j.nextPageToken||"";n++;
+    }while(pt&&n<6);
+  }catch(e){if(e.message==="auth")toast("Phiên Google đã hết hạn. Vào tab Lịch hẹn để kết nối lại.");else toast(e.message);}
+  finally{G.loading.delete(key);G.fetched.add(key);refreshEventsUI();}
+}
+function loadGis(){return new Promise((res,rej)=>{if(window.google&&google.accounts&&google.accounts.oauth2)return res();const s=document.createElement("script");s.src="https://accounts.google.com/gsi/client";s.async=true;s.onload=()=>res();s.onerror=()=>rej(new Error("gis"));document.head.appendChild(s);});}
+async function gConnect(){
+  if(!G.cid){showView("hen");toast("Cần nhập Google Client ID trước khi kết nối.");return false;}
+  try{await loadGis();}catch(e){toast("Không tải được dịch vụ đăng nhập Google. Hãy mở app tại vinhtctc-spec.github.io/lich-van-nien.");return false;}
+  return new Promise(res=>{
+    let tc;
+    try{
+      tc=google.accounts.oauth2.initTokenClient({client_id:G.cid,
+        scope:"https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/userinfo.email",
+        callback:async r=>{
+          if(r.error){toast("Chưa kết nối được Google: "+r.error);return res(false);}
+          G.token=r.access_token;G.exp=Date.now()+(Number(r.expires_in||3600)-60)*1000;
+          store.set("gtok",{t:G.token,e:G.exp});store.set("gwas",true);
+          try{const u=await fetch("https://www.googleapis.com/oauth2/v3/userinfo",{headers:{Authorization:"Bearer "+G.token}}).then(x=>x.json());G.email=u.email||"";store.set("gemail",G.email);}catch(e){}
+          G.fetched.clear();G.index={};toast("Đã kết nối Google Calendar"+(G.email?": "+G.email:""));refreshEventsUI();res(true);},
+        error_callback:e=>{toast(e&&e.type==="popup_failed_to_open"?"Trình duyệt chặn cửa sổ đăng nhập Google. Hãy cho phép cửa sổ bật lên.":"Đã hủy đăng nhập Google.");res(false);}});
+    }catch(e){toast("Client ID không hợp lệ.");return res(false);}
+    const o={prompt:store.get("gwas",false)?"":"consent"};if(G.email)o.login_hint=G.email;
+    tc.requestAccessToken(o);
+  });
+}
+function gDisconnect(){
+  try{if(G.token&&window.google&&google.accounts&&google.accounts.oauth2)google.accounts.oauth2.revoke(G.token,()=>{});}catch(e){}
+  G.token=null;G.exp=0;G.email="";store.set("gtok",null);store.set("gemail","");store.set("gwas",false);G.index={};G.fetched.clear();
+  toast("Đã ngắt kết nối Google.");refreshEventsUI();
+}
+async function ensureG(){return gReady()?true:gConnect();}
+
+function evItem(e){
+  const time=e.allDay?"Cả ngày":`${e.start}<small>đến ${e.end}</small>`;
+  const meta=[];
+  meta.push(e.src==="g"?"Google Calendar":"Trên máy");
+  if(e.repeat==="year"||e.recurring)meta.push("lặp lại");
+  if(e.repeat==="lunar")meta.push(`hằng năm âm ${e.ld}/${e.lm}`);
+  if(e.note)meta.push(esc(e.note));
+  const link=e.link?` · <a href="${esc(e.link)}" target="_blank" rel="noopener">Mở</a>`:"";
+  return `<div class="ev-item ${e.src}"><div class="ev-time">${time}</div><div class="ev-body"><b>${esc(e.title)}</b><div class="ev-meta">${meta.join(" · ")}${link}</div></div><button type="button" class="ev-del" data-del="${e.src}|${esc(e.id)}">Xóa</button></div>`;
+}
+function renderDayEvents(){
+  const I=dayInfo(sel.d,sel.m,sel.y);
+  $("dayEvTitle").textContent=`Lịch hẹn ${I.d}/${I.m}`;
+  const list=eventsFor(I);
+  const loading=gReady()&&G.loading.size>0;
+  $("dayEvents").innerHTML=list.length?list.map(evItem).join(""):`<div class="empty">${loading?"Đang tải lịch từ Google…":"Chưa có lịch hẹn ngày này."}</div>`;
+}
+function renderAcct(){
+  const c=$("acctCard");if(!c)return;
+  const guide=`<details${G.cid?"":" open"}><summary>Cài đặt Google Client ID</summary>
+    <ol><li>Vào console.cloud.google.com, tạo dự án, bật <b>Google Calendar API</b>.</li><li>Mục <b>OAuth consent screen</b>: chọn External, thêm Gmail của bạn vào Test users.</li><li>Mục <b>Credentials</b> → Create OAuth client ID → loại <b>Web application</b>, thêm Authorized JavaScript origin: <b>${esc(location.origin)}</b></li><li>Dán Client ID vào ô dưới rồi bấm Lưu.</li></ol>
+    <div class="row"><input type="text" id="gcidInput" placeholder="xxxx.apps.googleusercontent.com" value="${esc(G.cid)}" aria-label="Google Client ID"><button class="btn" type="button" id="gcidSave" style="flex:0 0 auto">Lưu</button></div></details>`;
+  let main;
+  if(gReady())main=`<div class="acct"><span class="gdot on"></span><div style="flex:1;min-width:0"><b>Đã kết nối Google Calendar</b><div class="ev-meta">${esc(G.email||"Tài khoản Google")} · lịch chính (primary)</div></div><button class="btn" type="button" id="gSync">Đồng bộ lại</button><button class="btn" type="button" id="gOff">Ngắt kết nối</button></div>`;
+  else main=`<div class="acct"><span class="gdot"></span><div style="flex:1;min-width:0"><b>Chưa kết nối Gmail</b><div class="ev-meta">${store.get("gwas",false)?"Phiên đăng nhập đã hết hạn sau 1 giờ, bấm để kết nối lại.":"Kết nối để xem và thêm lịch vào Google Calendar của Gmail."}</div></div><button class="btn primary" type="button" id="gOn"${G.cid?"":" disabled"}>Kết nối Google</button></div>`;
+  c.innerHTML=`<h2>Tài khoản Google</h2>${main}${guide}`;
+  const on=$("gOn"),off=$("gOff"),sy=$("gSync");
+  if(on)on.onclick=()=>gConnect();
+  if(off)off.onclick=gDisconnect;
+  if(sy)sy.onclick=()=>{G.fetched.clear();G.index={};refreshEventsUI();toast("Đang đồng bộ…");};
+  $("gcidSave").onclick=()=>{const v=$("gcidInput").value.trim();if(v&&!/\.apps\.googleusercontent\.com$/.test(v)){toast("Client ID phải kết thúc bằng .apps.googleusercontent.com");return;}G.cid=v;store.set("gcid",v);toast(v?"Đã lưu Client ID.":"Đã xóa Client ID.");renderAcct();};
+}
+function renderHen(){
+  renderAcct();
+  const T=todayObj(),tj=jdFromDate(T.d,T.m,T.y);
+  gFetchRange("up",tj,tj+60);
+  let h="",count=0;
+  for(let j=tj;j<=tj+60&&j<=MAX_JD;j++){
+    const [d,m,y]=jdToDate(j);const I=dayInfo(d,m,y);const list=eventsFor(I);
+    if(!list.length)continue;count+=list.length;
+    h+=`<div class="day-sep">${j===tj?"Hôm nay":j===tj+1?"Ngày mai":THU[I.wd]}, ${d}/${m}/${y} · âm ${I.ld}/${I.lm}</div>`+list.map(evItem).join("");
+  }
+  $("upEvents").innerHTML=count?h:`<div class="empty">${gReady()&&G.loading.size?"Đang tải lịch từ Google…":"Không có lịch hẹn nào trong 60 ngày tới. Bấm “+ Thêm” để tạo."}</div>`;
+}
+function refreshEventsUI(){renderGrid();renderDayEvents();if(!$("v-hen").hidden)renderHen();}
+
+function updateDlgHints(){
+  const v=$("ev_date").value;let hint="";
+  if(v){const [y,m,d]=v.split("-").map(Number);if(validSolar(d,m,y)){const L=solar2lunar(d,m,y);hint=`Âm lịch: ${L[0]}/${L[1]}${L[3]?" nhuận":""}/${L[2]}`;}}
+  $("ev_lunarHint").textContent=hint;
+  $("ev_times").hidden=$("ev_allday").checked;
+  const tg=$("ev_target").value,rp=$("ev_repeat").value;
+  let note="";
+  if(tg==="g")note=gReady()?`Sẽ lưu vào Google Calendar của ${esc(G.email||"tài khoản đã kết nối")}, đồng bộ sang điện thoại và nhắc qua app Google Calendar.`:(G.cid?"Khi bấm Lưu, app sẽ mở cửa sổ đăng nhập Google.":"Chưa cài Google Client ID (tab Lịch hẹn). Hãy chọn “Chỉ trên máy này” hoặc cài đặt trước.");
+  else note="Chỉ lưu trong trình duyệt của máy này, không có thông báo nhắc.";
+  if(rp==="lunar"&&tg==="g")note+=" Google không hỗ trợ lặp theo âm lịch, app sẽ tạo sẵn sự kiện cho 10 năm tới theo đúng ngày âm.";
+  $("ev_targetNote").innerHTML=note;
+}
+function openEventDlg(dateIso){
+  $("evForm").reset();
+  $("ev_date").value=dateIso;$("ev_start").value="08:00";$("ev_end").value="09:00";
+  $("ev_target").value=(G.cid?"g":"l");
+  updateDlgHints();
+  const dl=$("evDlg");if(dl.showModal)dl.showModal();else dl.setAttribute("open","");
+  setTimeout(()=>$("ev_title").focus(),50);
+}
+function closeEventDlg(){const dl=$("evDlg");if(dl.close)dl.close();else dl.removeAttribute("open");}
+async function saveEvent(){
+  const title=$("ev_title").value.trim(),date=$("ev_date").value;
+  if(!title){toast("Hãy nhập nội dung lịch hẹn.");return;}
+  const [y,m,d]=(date||"").split("-").map(Number);
+  if(!validSolar(d,m,y)){toast("Ngày cần nằm trong khoảng 1900–2200.");return;}
+  const allDay=$("ev_allday").checked,st=$("ev_start").value||"08:00",en=$("ev_end").value||st;
+  if(!allDay&&en<=st){toast("Giờ kết thúc phải sau giờ bắt đầu.");return;}
+  const note=$("ev_note").value.trim(),remind=+$("ev_remind").value,repeat=$("ev_repeat").value,target=$("ev_target").value;
+  const L=solar2lunar(d,m,y);
+  if(repeat==="lunar"&&L[3]){toast("Ngày này thuộc tháng nhuận, không đặt lặp âm lịch được.");return;}
+  const btn=$("evSave");
+  if(target==="g"){
+    if(!await ensureG())return;
+    btn.disabled=true;btn.textContent="Đang lưu…";
+    const mk=(dd,mm,yy)=>{const b={summary:title,description:note};
+      if(allDay){const n=jdToDate(jdFromDate(dd,mm,yy)+1);b.start={date:isoD(dd,mm,yy)};b.end={date:isoD(n[0],n[1],n[2])};}
+      else{b.start={dateTime:`${isoD(dd,mm,yy)}T${st}:00`,timeZone:TZNAME};b.end={dateTime:`${isoD(dd,mm,yy)}T${en}:00`,timeZone:TZNAME};}
+      b.reminders=remind>=0?{useDefault:false,overrides:[{method:"popup",minutes:remind}]}:{useDefault:true};
+      return b;};
+    try{
+      if(repeat==="lunar"){
+        let made=0;
+        for(let k=0;k<10&&L[2]+k<=2200;k++){
+          const s=lunar2solar(L[0],L[1],L[2]+k,0);if(!s)continue;
+          const back=solar2lunar(s[0],s[1],s[2]);if(back[0]!==L[0])continue; // tháng thiếu không có ngày 30
+          const b=mk(s[0],s[1],s[2]);b.summary=`${title} (âm ${L[0]}/${L[1]})`;
+          await gApi("calendars/primary/events",{method:"POST",body:JSON.stringify(b)});made++;
+        }
+        toast(`Đã tạo ${made} sự kiện âm lịch trên Google Calendar.`);
+      }else{
+        const b=mk(d,m,y);if(repeat==="year")b.recurrence=["RRULE:FREQ=YEARLY"];
+        await gApi("calendars/primary/events",{method:"POST",body:JSON.stringify(b)});
+        toast("Đã lưu vào Google Calendar"+(G.email?" ("+G.email+")":"")+".");
+      }
+      G.fetched.clear();G.index={};
+    }catch(e){toast(e.message==="auth"?"Phiên Google đã hết hạn, hãy bấm Lưu lần nữa để đăng nhập lại.":e.message);btn.disabled=false;btn.textContent="Lưu lịch hẹn";return;}
+    btn.disabled=false;btn.textContent="Lưu lịch hẹn";
+  }else{
+    localEvents.push({id:"l"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),title,date,allDay,start:allDay?"":st,end:allDay?"":en,note,repeat,ld:L[0],lm:L[1]});
+    saveLocal();toast("Đã lưu lịch hẹn trên máy này.");
+  }
+  closeEventDlg();
+  if(!$("v-lich").hidden){setSelJd(jdFromDate(d,m,y));}
+  refreshEventsUI();
+}
+async function deleteEvent(src,id){
+  if(src==="l"){localEvents=localEvents.filter(e=>e.id!==id);saveLocal();}
+  else{
+    if(!await ensureG())return;
+    try{await gApi("calendars/primary/events/"+encodeURIComponent(id),{method:"DELETE"});}
+    catch(e){toast(e.message==="auth"?"Phiên Google đã hết hạn, hãy thử lại.":e.message);return;}
+    for(const k in G.index)G.index[k]=G.index[k].filter(x=>x.id!==id);
+  }
+  toast("Đã xóa lịch hẹn.");refreshEventsUI();
+}
+function initEvents(){
+  document.addEventListener("click",e=>{
+    const a=e.target.closest("[data-add-ev]");
+    if(a){const T=todayObj();openEventDlg(a.dataset.addEv==="sel"?isoD(sel.d,sel.m,sel.y):isoD(T.d,T.m,T.y));return;}
+    const del=e.target.closest("[data-del]");
+    if(del){
+      if(!del.classList.contains("armed")){document.querySelectorAll(".ev-del.armed").forEach(b=>{b.classList.remove("armed");b.textContent="Xóa";});del.classList.add("armed");del.textContent="Xóa thật?";return;}
+      const i=del.dataset.del.indexOf("|");deleteEvent(del.dataset.del.slice(0,i),del.dataset.del.slice(i+1));
+    }
+  });
+  $("evForm").addEventListener("submit",e=>{e.preventDefault();saveEvent();});
+  $("evCancel").onclick=closeEventDlg;
+  ["ev_date","ev_allday","ev_target","ev_repeat"].forEach(id=>$(id).addEventListener("change",updateDlgHints));
+}
+
 /* ================== KHỞI TẠO ================== */
 function init(){
   const ms=$("selMonth"),ys=$("selYear"),gm=$("gd_month");
@@ -707,11 +1015,13 @@ function init(){
   $("qAuto").onclick=()=>{while(lines.length<6)tossOne();};
   $("qReset").onclick=()=>{lines=[];$("qCoins").innerHTML="";renderQue();};
 
+  initEvents();
   renderBloc();renderGrid();findGoodDays();renderTuVi();renderHopTuoi();renderQue();
-  const start=(location.hash||"").replace("#","");if(["lich","doi","tot","tuvi","que"].includes(start))showView(start);
+  const start=(location.hash||"").replace("#","");if(VIEWS.includes(start))showView(start);
 }
-function showView(v){document.querySelectorAll(".view").forEach(s=>s.hidden=s.id!=="v-"+v);document.querySelectorAll(".tab").forEach(t=>t.setAttribute("aria-selected",t.dataset.v===v));try{history.replaceState(null,"","#"+v);}catch(e){}window.scrollTo(0,0);}
-window.addEventListener("hashchange",()=>{const v=location.hash.replace("#","");if(["lich","doi","tot","tuvi","que"].includes(v))showView(v);});
+const VIEWS=["lich","hen","doi","tot","tuvi","que"];
+function showView(v){document.querySelectorAll(".view").forEach(s=>s.hidden=s.id!=="v-"+v);document.querySelectorAll(".tab").forEach(t=>t.setAttribute("aria-selected",t.dataset.v===v));try{history.replaceState(null,"","#"+v);}catch(e){}if(v==="hen")renderHen();window.scrollTo(0,0);}
+window.addEventListener("hashchange",()=>{const v=location.hash.replace("#","");if(VIEWS.includes(v))showView(v);});
 
 // Cài đặt PWA
 let deferred=null;
