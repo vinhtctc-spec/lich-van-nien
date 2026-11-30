@@ -728,7 +728,7 @@ function renderQue(){
 
 /* ================== LỊCH HẸN + GOOGLE CALENDAR ================== */
 // Client ID OAuth (loại "Web application") của Google Cloud; có thể nhập trong app.
-const DEFAULT_GCID="";
+const DEFAULT_GCID="304816256013-nr0m99lk6cbrtnh66fqqmq0oagi5hrmj.apps.googleusercontent.com";
 const TZNAME=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||"Asia/Ho_Chi_Minh";}catch(e){return "Asia/Ho_Chi_Minh";}})();
 const pad=n=>String(n).padStart(2,"0");
 const isoD=(d,m,y)=>`${y}-${pad(m)}-${pad(d)}`;
